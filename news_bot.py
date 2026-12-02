@@ -48,7 +48,7 @@ def format_tweet(category, title, summary):
     Why this matters: [1 short sentence on global or market impact]
     """
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=prompt,
     )
     return response.text.strip()
