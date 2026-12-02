@@ -1,5 +1,6 @@
 import json
 import os
+import time
 import feedparser
 from google import genai
 import requests
@@ -8,12 +9,29 @@ TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 
-# Atlas Wire kategorilerine göre güvenilir küresel RSS kaynakları
 RSS_FEEDS = {
-    "AI & TECHNOLOGY": "https://techcrunch.com/category/artificial-intelligence/feed/",
-    "ECONOMY": "https://www.cnbc.com/id/100003114/device/rss/rss.html",
-    "WORLD NEWS": "http://feeds.bbci.co.uk/news/world/rss.xml",
-    "GEOPOLITICS": "https://news.google.com/rss/search?q=when:2h+geopolitics+OR+sanctions+OR+summit+source:Reuters&hl=en-US&gl=US&ceid=US:en"
+    "AI & TECHNOLOGY": [
+        "https://openai.com/blog/rss.xml",
+        "https://blog.google/technology/ai/rss/",
+        "https://venturebeat.com/category/ai/feed/",
+        "https://techcrunch.com/category/artificial-intelligence/feed/",
+        "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+        "https://news.google.com/rss/search?q=when:2h+(OpenAI+OR+Anthropic+OR+DeepMind+OR+xAI+OR+LLM)+when:2h&hl=en-US&gl=US&ceid=US:en",
+    ],
+    "ECONOMY": [
+        "https://www.cnbc.com/id/100003114/device/rss/rss.html",
+        "https://feeds.marketwatch.com/marketwatch/topstories/",
+        "https://news.google.com/rss/search?q=when:2h+markets+OR+inflation+OR+economy+source:Reuters&hl=en-US&gl=US&ceid=US:en",
+    ],
+    "WORLD NEWS": [
+        "http://feeds.bbci.co.uk/news/world/rss.xml",
+        "https://www.aljazeera.com/xml/rss/all.xml",
+        "https://news.google.com/rss/search?q=when:2h+breaking+OR+world+source:Reuters&hl=en-US&gl=US&ceid=US:en",
+    ],
+    "GEOPOLITICS": [
+        "https://news.google.com/rss/search?q=when:2h+geopolitics+OR+sanctions+OR+summit+source:Reuters&hl=en-US&gl=US&ceid=US:en",
+        "https://api.axios.com/feed/",
+    ],
 }
 
 HISTORY_FILE = "seen_news.json"
@@ -29,7 +47,7 @@ def load_seen():
 
 def save_seen(seen_list):
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
-        json.dump(seen_list[-500:], f, indent=2)
+        json.dump(seen_list[-1000:], f, indent=2)
 
 
 def format_tweet(category, title, summary):
@@ -63,24 +81,30 @@ def main():
     seen = load_seen()
     new_items_found = False
 
-    for category, feed_url in RSS_FEEDS.items():
-        feed = feedparser.parse(feed_url)
-        # Her kategoriden en güncel 2 haberi kontrol eder
-        for entry in feed.entries[:2]:
-            if entry.link not in seen:
-                try:
-                    tweet_text = format_tweet(
-                        category, entry.title, entry.get("summary", "")
-                    )
-                    msg = (
-                        f"📌 ANA TWEET:\n{tweet_text}\n\n"
-                        f"💬 İLK YANIT (LİNK):\n📄 Read full report: {entry.link}"
-                    )
-                    send_telegram(msg)
-                    seen.append(entry.link)
-                    new_items_found = True
-                except Exception as e:
-                    print(f"Hata ({entry.title}): {e}")
+    for category, feed_urls in RSS_FEEDS.items():
+        for feed_url in feed_urls:
+            feed = feedparser.parse(feed_url)
+            for entry in feed.entries[:1]:
+                if entry.link not in seen:
+                    try:
+                        tweet_text = format_tweet(
+                            category, entry.title, entry.get("summary", "")
+                        )
+                        source_line = (
+                            "📄 Source: Reuters / Official Wire"
+                            if "news.google.com" in entry.link
+                            else f"📄 Read full report: {entry.link}"
+                        )
+                        msg = (
+                            f"📌 ANA TWEET:\n{tweet_text}\n\n"
+                            f"💬 İLK YANIT (LİNK):\n{source_line}"
+                        )
+                        send_telegram(msg)
+                        seen.append(entry.link)
+                        new_items_found = True
+                        time.sleep(2)
+                    except Exception as e:
+                        print(f"Hata ({entry.title}): {e}")
 
     if new_items_found:
         save_seen(seen)
