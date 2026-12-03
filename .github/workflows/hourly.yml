@@ -2,7 +2,7 @@ name: Hourly News Check
 
 on:
   schedule:
-   - cron: '23 * * * *' # Her saatin 23. dakikasında çalışır
+   - cron: '45 * * * *' # Her saatin 23. dakikasında çalışır
   workflow_dispatch: # Manuel test butonu için
 
 permissions:
